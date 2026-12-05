@@ -1,9 +1,8 @@
 """Probe caps, explicit memory scalers, and batcher constructors.
 
-Never construct an InFlight or Binning autobatcher with
-``max_memory_scaler=None``: TorchSim 0.6.2's provisional ``n_fit * metric * 0.8``
-path can reject a peer system that just fit. Always probe once and pass an
-explicit scaler. See ``UPSTREAM.md``.
+Always probe once and pass an explicit ``max_memory_scaler`` into the
+batcher: the shrink ladder needs a numeric value to halve. See
+``UPSTREAM.md``.
 """
 
 from __future__ import annotations
@@ -12,15 +11,14 @@ import math
 from typing import Any, Literal
 
 import torch_sim as ts
-from torch_sim.autobatching import calculate_memory_scalers, determine_max_batch_size
-
-# Shared OOM substrings for TorchSim's memory probe. Broader than the
-# torch-sim 0.6.2 default so "out of gpu memory" stops the geometric climb.
-OOM_ERROR_MESSAGES: tuple[str, ...] = (
-    "CUDA out of memory",
-    "out of gpu memory",
-    "Failed to allocate",
+from torch_sim.autobatching import (
+    DEFAULT_OOM_ERROR_MESSAGES,
+    calculate_memory_scalers,
+    determine_max_batch_size,
 )
+
+# Re-export upstream defaults (broadened in TorchSim #631).
+OOM_ERROR_MESSAGES: tuple[str, ...] = tuple(DEFAULT_OOM_ERROR_MESSAGES)
 
 MemoryScalesWith = Literal["n_atoms_x_density", "n_atoms", "n_edges"]
 
@@ -66,9 +64,11 @@ def compute_explicit_scaler(
     """Build an explicit ``max_memory_scaler`` that always admits one system.
 
     ``n_fit * metric * padding`` is the admitted capacity from the geometric
-    probe. The floor at ``max_metric_in_batch`` prevents the TorchSim 0.8
-    provisional-scaler bug from rejecting a peer of the probed system.
+    probe. Flooring at ``max_metric_in_batch`` keeps padding from refusing a
+    system that already fit alone.
     """
+    if int(n_fit) < 1:
+        raise ValueError(f"n_fit must be >= 1, got {n_fit!r}")
     if padding <= 0 or padding > 1.0:
         raise ValueError(f"padding must be in (0, 1], got {padding!r}")
     if metric <= 0 or not math.isfinite(metric):
@@ -78,11 +78,7 @@ def compute_explicit_scaler(
             "max_metric_in_batch must be a positive finite float, "
             f"got {max_metric_in_batch!r}"
         )
-    # TorchSim 0.6.2 can return n_fit=1 when the size-1 probe itself OOMs
-    # (see UPSTREAM.md). Clamping with max(1, n_fit) keeps that unsafe floor;
-    # a true single-system failure is still caught by ShrinkExhaustedError.
-    # When upstream returns 0 on size-1 OOM, revisit whether to raise here.
-    probed = max(1, int(n_fit)) * float(metric) * float(padding)
+    probed = int(n_fit) * float(metric) * float(padding)
     return max(probed, float(max_metric_in_batch))
 
 
@@ -114,7 +110,6 @@ def probe_scaler(
             state,
             model,
             max_atoms=int(max_atoms_to_try),
-            oom_error_message=OOM_ERROR_MESSAGES,
         )
     )
     return compute_explicit_scaler(
@@ -126,11 +121,11 @@ def probe_scaler(
 
 
 def _require_explicit_scaler(max_memory_scaler: float | None) -> float:
-    """Reject ``None`` so TorchSim never takes the provisional 0.8 scaler path."""
+    """Reject ``None``: the shrink ladder needs a numeric scaler to halve."""
     if max_memory_scaler is None:
         raise ValueError(
-            "max_memory_scaler must be set explicitly; None triggers TorchSim's "
-            "provisional 0.8 scaler path (see UPSTREAM.md)"
+            "max_memory_scaler must be set explicitly; the shrink ladder needs "
+            "a numeric scaler to halve on OOM"
         )
     return float(max_memory_scaler)
 
@@ -153,7 +148,6 @@ def _batcher_kwargs(
         # TorchSim only multiplies padding when the scaler is None; keep 1.0
         # so a future torch-sim change cannot double-apply our padding.
         "max_memory_padding": 1.0,
-        "oom_error_message": OOM_ERROR_MESSAGES,
     }
     if memory_scales_with == "n_edges":
         kw["cutoff"] = cutoff

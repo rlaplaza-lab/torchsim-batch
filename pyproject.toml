@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "torchsim-batch"
 version = "0.1.0"
-description = "Shared TorchSim autobatch probe and OOM shrink ladder for scgo and metalsurfer"
+description = "TorchSim OOM shrink ladder and explicit autobatch probe helpers for scgo and metalsurfer"
 readme = "README.md"
 requires-python = ">=3.12"
 license = { text = "MIT" }
@@ -25,7 +25,8 @@ classifiers = [
 ]
 dependencies = [
     "torch>=2.5.0",
-    "torch-sim-atomistic>=0.6.2",
+    # Probe fixes (#643 / #631) are on TorchSim main; not yet on PyPI 0.6.2.
+    "torch-sim-atomistic @ git+https://github.com/TorchSim/torch-sim.git@3615ab92acdb8b193acdaf30af0772227b1a79b3",
 ]
 
 [project.optional-dependencies]

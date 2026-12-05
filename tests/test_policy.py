@@ -7,6 +7,7 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 import pytest
+from torch_sim.autobatching import DEFAULT_OOM_ERROR_MESSAGES
 
 from torchsim_batch.policy import (
     OOM_ERROR_MESSAGES,
@@ -17,6 +18,10 @@ from torchsim_batch.policy import (
     probe_scaler,
     resolve_probe_cap,
 )
+
+
+def test_oom_error_messages_match_upstream():
+    assert tuple(DEFAULT_OOM_ERROR_MESSAGES) == OOM_ERROR_MESSAGES
 
 
 def test_resolve_probe_cap_override():
@@ -68,12 +73,11 @@ def test_compute_explicit_scaler_rejects_bad_padding():
         )
 
 
-def test_compute_explicit_scaler_n_fit_zero_clamps_to_one():
-    # Documents intentional workaround: upstream may return 0/1 unsafely.
-    scaler = compute_explicit_scaler(
-        n_fit=0, metric=50.0, padding=1.0, max_metric_in_batch=50.0
-    )
-    assert scaler == pytest.approx(50.0)
+def test_compute_explicit_scaler_rejects_n_fit_below_one():
+    with pytest.raises(ValueError, match="n_fit"):
+        compute_explicit_scaler(
+            n_fit=0, metric=50.0, padding=1.0, max_metric_in_batch=50.0
+        )
 
 
 def test_compute_explicit_scaler_rejects_bad_metric():
@@ -100,7 +104,7 @@ def test_halve_scaler_rejects_bad_inputs():
         halve_scaler(-1.0, 10.0)
 
 
-def test_probe_scaler_passes_oom_messages_and_never_none():
+def test_probe_scaler_omits_oom_message_uses_upstream_default():
     state = SimpleNamespace(n_atoms=50)
     model = object()
 
@@ -124,7 +128,7 @@ def test_probe_scaler_passes_oom_messages_and_never_none():
         )
 
     calc.assert_called_once()
-    assert det.call_args.kwargs["oom_error_message"] == OOM_ERROR_MESSAGES
+    assert "oom_error_message" not in det.call_args.kwargs
     assert det.call_args.kwargs["max_atoms"] == 10_000
     assert scaler == pytest.approx(150.0)  # 3 * 50 * 1.0
     assert math.isfinite(scaler)
@@ -144,7 +148,7 @@ def test_inflight_batcher_sets_explicit_scaler():
     assert kwargs["max_memory_scaler"] is not None
     assert kwargs["memory_scales_with"] == "n_atoms"
     assert kwargs["max_memory_padding"] == 1.0
-    assert kwargs["oom_error_message"] == OOM_ERROR_MESSAGES
+    assert "oom_error_message" not in kwargs
 
 
 def test_binning_batcher_sets_explicit_scaler():
@@ -159,7 +163,7 @@ def test_binning_batcher_sets_explicit_scaler():
     kwargs = fake_cls.call_args.kwargs
     assert kwargs["max_memory_scaler"] == 150.0
     assert kwargs["max_memory_padding"] == 1.0
-    assert kwargs["oom_error_message"] == OOM_ERROR_MESSAGES
+    assert "oom_error_message" not in kwargs
 
 
 def test_inflight_batcher_rejects_none_scaler():

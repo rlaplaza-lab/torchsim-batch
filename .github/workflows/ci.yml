@@ -49,6 +49,8 @@ jobs:
       - name: Install package
         run: |
           python -m pip install --upgrade pip
+          # TorchSim main still versions as 0.6.2; avoid a stale PyPI wheel.
+          pip uninstall -y torch-sim-atomistic || true
           pip install -e ".[dev]"
       - name: CPU unit tests
         run: pytest -m "not gpu" -q

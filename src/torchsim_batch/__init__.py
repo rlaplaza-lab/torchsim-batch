@@ -1,7 +1,7 @@
 """Shared TorchSim autobatch probe and OOM shrink ladder.
 
-Used by scgo and metalsurfer. Candidate for upstreaming into
-``torch_sim.autobatching`` (see ``UPSTREAM.md``).
+Used by scgo and metalsurfer. Shrink ladder is the durable local value;
+probe workarounds for pre-#643 TorchSim are retired (see ``UPSTREAM.md``).
 """
 
 from .oom import is_cuda_oom_error, is_max_metric_error, release_gpu_memory

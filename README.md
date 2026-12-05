@@ -3,11 +3,14 @@
 Shared TorchSim autobatch probe and OOM shrink ladder used by
 [scgo](https://github.com/rlaplaza-lab/scgo) and metalsurfer.
 
-TorchSim 0.6.2 already probes GPU capacity with a geometric climb
-(`determine_max_batch_size`), but leaving `max_memory_scaler=None` can reject a
-batch that just fit, and a real OOM after the probe has no shrink path. This
-package always sets an explicit scaler and retries / halves / splits on failure.
-See [UPSTREAM.md](UPSTREAM.md) for the torch-sim bugs this works around.
+TorchSim probes GPU capacity with a geometric climb
+(`determine_max_batch_size`). This package always sets an explicit scaler and
+retries / halves / splits when a real OOM still happens after the probe.
+See [UPSTREAM.md](UPSTREAM.md).
+
+Requires TorchSim **main** after [#643](https://github.com/TorchSim/torch-sim/pull/643)
+(probe fixes). PyPI `0.6.2` is not enough; `pyproject.toml` pins a git commit
+until the next release.
 
 ## Install
 
@@ -15,11 +18,21 @@ See [UPSTREAM.md](UPSTREAM.md) for the torch-sim bugs this works around.
 pip install -e /path/to/torchsim-batch
 ```
 
-Requires `torch` and `torch-sim-atomistic>=0.6.2`.
+Requires `torch` and TorchSim from the pinned git revision in
+`pyproject.toml` (or a newer release that includes #643 / #631).
+TorchSim `main` still reports version `0.6.2`, so if a PyPI wheel is
+already installed, uninstall it first:
+
+```bash
+pip uninstall -y torch-sim-atomistic
+pip install -e ".[dev]"
+```
 
 ## Tests and lint
 
-Use the **`scgo`** conda env (Python 3.12, torch-sim 0.6.2, CUDA):
+Use the **`scgo`** conda env (Python 3.12, CUDA). Install this package so
+pip pulls the pinned TorchSim commit (or install TorchSim from a local
+checkout first):
 
 ```bash
 conda activate scgo
