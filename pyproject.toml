@@ -4,15 +4,15 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "torchsim-batch"
-version = "0.1.0"
-description = "TorchSim OOM shrink ladder and explicit autobatch probe helpers for scgo and metalsurfer"
+version = "0.2.0"
+description = "Pack TorchSim batches by confirmed device-byte peaks for scgo and metalsurfer"
 readme = "README.md"
 requires-python = ">=3.12"
 license = { text = "MIT" }
 authors = [
   { name = "R. Laplaza", email = "ruben.laplaza@iiq.csic.es" },
 ]
-keywords = ["torch-sim", "autobatch", "gpu", "oom"]
+keywords = ["torch-sim", "autobatch", "gpu", "memory"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Science/Research",

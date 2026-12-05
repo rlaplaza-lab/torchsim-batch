@@ -6,23 +6,18 @@ This package targets TorchSim **main** after the autobatch probe fixes in
 not include them yet; pin a post-#643 commit (see `pyproject.toml`) until the
 next release.
 
-## Probe issues (done upstream)
+## What this package does instead of TorchSim's probe
 
-| Issue | Status |
-|-------|--------|
-| Provisional `0.8` scaler rejects a peer | Fixed in #643 (floors at `first_metric`) |
-| Size-1 probe OOM returns `1` | Fixed in #643 (raises instead) |
-| Narrow OOM message matching | Broadened in #631 (`DEFAULT_OOM_ERROR_MESSAGES`) |
+TorchSim still estimates capacity with a geometric climb
+(`determine_max_batch_size`) and packs with a `memory_scales_with` metric.
+That is a scaling law: it cannot cover every MLIP backend.
 
-No further probe PR is needed. This package reuses upstream OOM defaults and
-still always passes an **explicit** `max_memory_scaler` so the shrink ladder
-has a numeric value to halve.
+This package sizes batches by measuring the free-byte drop of a confirming
+`model(state)` on real prefixes (`call_packed`). TorchSim's batcher is only
+asked to keep that chunk together (`admit_all_batcher` with an infinite
+scaler).
 
 ## Still out of scope upstream (keep here)
 
-- Changing TorchSim's default `memory_scales_with` from `n_atoms_x_density` to
-  `n_atoms`. Vacuum slabs make the density metric overpack; this package
-  defaults to `n_atoms` on its own.
-- The runtime shrink ladder (`call_with_shrink`: cache release, halve scaler,
-  binary split). Still not in TorchSim; this is the durable value of this
-  package.
+- Device-byte packing (`call_packed`) and the admit-all batcher helpers.
+- Dropping reliance on `memory_scales_with` for capacity decisions.

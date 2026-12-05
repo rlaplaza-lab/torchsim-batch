@@ -5,7 +5,6 @@ from __future__ import annotations
 import contextlib
 import gc
 import sys
-from typing import Any
 
 import torch
 
@@ -14,13 +13,8 @@ def is_cuda_oom_error(exc: BaseException) -> bool:
     """Return whether ``exc`` is a CUDA OOM (type or message).
 
     Warp's CUDA memory pool reports a failed ``cudaMallocAsync`` as
-    ``Failed to allocate N bytes on device 'cuda:0'``. The words "out of
-    memory" are printed by the native runtime and are not part of that
-    exception. A CPU allocation failure uses ``device 'cpu'`` and is ignored.
-    The message must name CUDA or a GPU: CPU and CUDA share ``OutOfMemoryError``.
-
-    The walk follows ``__cause__`` when set, otherwise ``__context__`` when
-    that context is not suppressed.
+    ``Failed to allocate N bytes on device 'cuda:0'``. The message must name
+    CUDA or a GPU: CPU and CUDA share ``OutOfMemoryError``.
     """
     seen: set[int] = set()
     current: BaseException | None = exc
@@ -35,11 +29,6 @@ def is_cuda_oom_error(exc: BaseException) -> bool:
 def _is_torch_cuda_oom_type(exc: BaseException) -> bool:
     oom_type = getattr(getattr(torch, "cuda", None), "OutOfMemoryError", None)
     return oom_type is not None and isinstance(exc, oom_type)
-
-
-def is_max_metric_error(exc: BaseException) -> bool:
-    """Return whether ``exc`` is TorchSim's sticky-scaler ``max_metric`` error."""
-    return isinstance(exc, ValueError) and "max_metric" in str(exc)
 
 
 def _next_exception(exc: BaseException) -> BaseException | None:
@@ -62,7 +51,7 @@ def _exception_text_is_cuda_oom(exc: BaseException) -> bool:
 
 
 def _cuda_memory_snapshot() -> str:
-    """One line of PyTorch and Warp allocator stats, or a short fallback."""
+    """One line of PyTorch and Warp allocator stats."""
     parts: list[str] = []
     torch_line = _torch_memory_line()
     if torch_line is not None:
@@ -70,9 +59,7 @@ def _cuda_memory_snapshot() -> str:
     warp_line = _warp_memory_line()
     if warp_line is not None:
         parts.append(warp_line)
-    if not parts:
-        return "cuda memory stats unavailable"
-    return "; ".join(parts)
+    return "; ".join(parts) if parts else "cuda memory stats unavailable"
 
 
 def _torch_memory_line() -> str | None:
@@ -83,7 +70,6 @@ def _torch_memory_line() -> str | None:
         allocated = torch.cuda.memory_allocated()
         reserved = torch.cuda.memory_reserved()
     except Exception:
-        # A failed query must not abort the release path.
         return None
     return f"torch allocated={allocated} reserved={reserved} free={free} total={total}"
 
@@ -103,19 +89,11 @@ def _warp_memory_line() -> str | None:
             f"release_threshold={warp.get_mempool_release_threshold(device)}"
         )
     except Exception:
-        # A failed query must not abort the release path.
         return None
 
 
 def _release_warp_mempool() -> None:
-    """Return unused Warp CUDA-pool blocks to the driver.
-
-    PyTorch's caching allocator and Warp's pool take memory from the same
-    device. A later Warp allocation of a few dozen bytes fails when the
-    driver has only a small gap left, even if PyTorch's reserved cache is
-    idle. Synchronizing with a zero release threshold gives that gap back.
-    The caller's threshold is restored, including when ``synchronize`` raises.
-    """
+    """Return unused Warp CUDA-pool blocks to the driver."""
     warp = sys.modules.get("warp")
     if warp is None:
         return
@@ -138,7 +116,7 @@ def _release_warp_mempool() -> None:
                 warp.set_mempool_release_threshold(device, previous)
 
 
-def _release_torch_cache(logger: Any | None) -> None:
+def _release_torch_cache() -> None:
     """Drop PyTorch's caching allocator, then collect Python garbage."""
     if torch.cuda.is_available():
         with contextlib.suppress(RuntimeError):
@@ -149,31 +127,13 @@ def _release_torch_cache(logger: Any | None) -> None:
         if callable(ipc):
             with contextlib.suppress(RuntimeError):
                 ipc()
-        if logger is not None:
-            with contextlib.suppress(RuntimeError):
-                allocated = torch.cuda.memory_allocated()
-                reserved = torch.cuda.memory_reserved()
-                logger.debug(
-                    "Post-cleanup CUDA memory: allocated=%s reserved=%s",
-                    allocated,
-                    reserved,
-                )
-                if reserved - allocated > 100_000_000:
-                    logger.debug(
-                        "CUDA fragmentation detected: reserved-allocated=%s bytes",
-                        reserved - allocated,
-                    )
     gc.collect()
 
 
-def release_gpu_memory(logger: Any | None = None) -> str:
-    """Release the Warp pool and the PyTorch cache. Return ``before -> after``.
-
-    The snapshot cannot abort this call. Warp's release threshold is restored
-    even when the pool sync fails.
-    """
+def release_gpu_memory() -> str:
+    """Release the Warp pool and the PyTorch cache. Return ``before -> after``."""
     before = _cuda_memory_snapshot()
     _release_warp_mempool()
-    _release_torch_cache(logger)
+    _release_torch_cache()
     after = _cuda_memory_snapshot()
     return f"{before} -> {after}"

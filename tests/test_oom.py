@@ -4,11 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from torchsim_batch.oom import (
-    is_cuda_oom_error,
-    is_max_metric_error,
-    release_gpu_memory,
-)
+from torchsim_batch.oom import is_cuda_oom_error, release_gpu_memory
 
 
 @pytest.mark.parametrize(
@@ -62,14 +58,6 @@ def test_is_cuda_oom_error_ignores_suppressed_context():
     outer.__cause__ = None
     outer.__suppress_context__ = True
     assert is_cuda_oom_error(outer) is False
-
-
-def test_is_max_metric_error():
-    assert is_max_metric_error(
-        ValueError("State metric=12 is greater than max_metric 10")
-    )
-    assert not is_max_metric_error(ValueError("unrelated"))
-    assert not is_max_metric_error(RuntimeError("greater than max_metric 10"))
 
 
 def test_release_gpu_memory_returns_snapshot_without_torch_cuda():

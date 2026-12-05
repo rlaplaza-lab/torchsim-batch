@@ -1,16 +1,17 @@
 # torchsim-batch
 
-Shared TorchSim autobatch probe and OOM shrink ladder used by
+Pack TorchSim batches by confirmed device-byte peaks. Used by
 [scgo](https://github.com/rlaplaza-lab/scgo) and metalsurfer.
 
-TorchSim probes GPU capacity with a geometric climb
-(`determine_max_batch_size`). This package always sets an explicit scaler and
-retries / halves / splits when a real OOM still happens after the probe.
-See [UPSTREAM.md](UPSTREAM.md).
+A confirming `model(state)` on a real prefix measures the drop in
+`cudaMemGetInfo` free memory. Only prefixes whose peak already fits under
+`safety * free` are passed to the caller's `run`. No atom/edge/density
+scaler, no geometric OOM climb, no shrink ladder. See
+[UPSTREAM.md](UPSTREAM.md).
 
-Requires TorchSim **main** after [#643](https://github.com/TorchSim/torch-sim/pull/643)
-(probe fixes). PyPI `0.6.2` is not enough; `pyproject.toml` pins a git commit
-until the next release.
+Requires TorchSim **main** after [#643](https://github.com/TorchSim/torch-sim/pull/643).
+PyPI `0.6.2` is not enough; `pyproject.toml` pins a git commit until the
+next release.
 
 ## Install
 
@@ -45,7 +46,7 @@ mypy
 vulture
 
 pytest -m "not gpu" -q    # CPU / mocked suite
-pytest -m gpu -q          # CUDA smoke + LJ probe/shrink (needs NVIDIA GPU)
+pytest -m gpu -q          # CUDA smoke + LJ packing (needs NVIDIA GPU)
 ```
 
 CI runs ruff, mypy, and vulture on every PR, then the CPU test matrix on
@@ -54,22 +55,19 @@ Python 3.12/3.13. GPU tests stay local.
 ## Usage
 
 ```python
-from torchsim_batch import call_with_shrink, inflight_batcher, probe_scaler
+from torchsim_batch import admit_all_batcher, call_packed
 
-scaler = probe_scaler(state, model, max_atoms_to_try=10_000)
+def run(chunk):
+    batcher = admit_all_batcher(model)
+    # ... call ts.optimize / ts.static with that batcher on chunk ...
+    return results  # same length as chunk
 
-def run(items, scaler):
-    batcher = inflight_batcher(model, max_memory_scaler=scaler)
-    # ... call ts.optimize / ts.static with that batcher ...
-    return results  # same length as items
-
-results = call_with_shrink(
-    items,
-    run,
-    scaler=scaler,
-    floor=max_n_atoms,  # under memory_scales_with="n_atoms"
-)
+results = call_packed(states, run, model, safety=0.9)
 ```
+
+`admit_all_batcher` hands TorchSim an infinite `max_memory_scaler` so it
+keeps the already-confirmed chunk together. Lower `safety` when the real
+`run` allocates much more than one forward (heavy FIRE / LBFGS history).
 
 ## License
 

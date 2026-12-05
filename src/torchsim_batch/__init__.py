@@ -1,40 +1,25 @@
-"""Shared TorchSim autobatch probe and OOM shrink ladder.
+"""Pack TorchSim batches by confirmed device-byte peaks.
 
-Used by scgo and metalsurfer. Shrink ladder is the durable local value;
-probe workarounds for pre-#643 TorchSim are retired (see ``UPSTREAM.md``).
+Confirming ``model(state)`` calls measure free-byte drops; only prefixes that
+already fit are passed to the caller's ``run``. Used by scgo and metalsurfer.
 """
 
-from .oom import is_cuda_oom_error, is_max_metric_error, release_gpu_memory
-from .policy import (
-    DEFAULT_MAX_MEMORY_PADDING,
-    DEFAULT_MEMORY_SCALES_WITH,
-    OOM_ERROR_MESSAGES,
-    MemoryScalesWith,
-    binning_batcher,
-    compute_explicit_scaler,
-    halve_scaler,
-    inflight_batcher,
-    probe_scaler,
-    resolve_probe_cap,
-)
-from .shrink import ShrinkExhaustedError, call_with_shrink
+from .measure import DEFAULT_SAFETY, ProbeOomError, budget_bytes, measure_peak_bytes
+from .oom import is_cuda_oom_error, release_gpu_memory
+from .pack import DoesNotFitError, call_packed
+from .policy import admit_all_batcher, admit_all_binning_batcher
 
 __all__ = [
-    "DEFAULT_MAX_MEMORY_PADDING",
-    "DEFAULT_MEMORY_SCALES_WITH",
-    "OOM_ERROR_MESSAGES",
-    "MemoryScalesWith",
-    "ShrinkExhaustedError",
-    "binning_batcher",
-    "call_with_shrink",
-    "compute_explicit_scaler",
-    "halve_scaler",
-    "inflight_batcher",
+    "DEFAULT_SAFETY",
+    "DoesNotFitError",
+    "ProbeOomError",
+    "admit_all_batcher",
+    "admit_all_binning_batcher",
+    "budget_bytes",
+    "call_packed",
     "is_cuda_oom_error",
-    "is_max_metric_error",
-    "probe_scaler",
+    "measure_peak_bytes",
     "release_gpu_memory",
-    "resolve_probe_cap",
 ]
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
