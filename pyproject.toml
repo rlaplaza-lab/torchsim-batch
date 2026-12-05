@@ -48,8 +48,9 @@ addopts = ["-ra", "--strict-markers", "--strict-config"]
 filterwarnings = [
     "error",
     # Third-party noise from torch / torch_sim / warp import graphs.
-    "ignore:`torch.jit.script` is deprecated:DeprecationWarning",
-    "ignore:`torch.jit.script_method` is deprecated:DeprecationWarning",
+    # Torch versions differ on DeprecationWarning vs FutureWarning here.
+    "ignore:`torch.jit.script` is deprecated",
+    "ignore:`torch.jit.script_method` is deprecated",
     "ignore:warp.config.quiet is deprecated:DeprecationWarning",
 ]
 markers = [
