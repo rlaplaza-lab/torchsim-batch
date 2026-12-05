@@ -1,0 +1,128 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "torchsim-batch"
+version = "0.1.0"
+description = "Shared TorchSim autobatch probe and OOM shrink ladder for scgo and metalsurfer"
+readme = "README.md"
+requires-python = ">=3.12"
+license = { text = "MIT" }
+authors = [
+  { name = "R. Laplaza", email = "ruben.laplaza@iiq.csic.es" },
+]
+keywords = ["torch-sim", "autobatch", "gpu", "oom"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Scientific/Engineering :: Chemistry",
+    "Typing :: Typed",
+]
+dependencies = [
+    "torch>=2.5.0",
+    "torch-sim-atomistic>=0.6.2",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.0.0",
+    "ruff>=0.14.0",
+    "mypy>=1.14.0",
+    "vulture>=2.14",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+torchsim_batch = ["py.typed"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = ["-ra", "--strict-markers", "--strict-config"]
+filterwarnings = [
+    "error",
+    # Third-party noise from torch / torch_sim / warp import graphs.
+    "ignore:`torch.jit.script` is deprecated:DeprecationWarning",
+    "ignore:`torch.jit.script_method` is deprecated:DeprecationWarning",
+    "ignore:warp.config.quiet is deprecated:DeprecationWarning",
+]
+markers = [
+    "gpu: needs NVIDIA CUDA (run with: conda activate scgo && pytest -m gpu)",
+]
+
+[tool.ruff]
+line-length = 88
+target-version = "py312"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = [
+    "E",      # pycodestyle errors
+    "W",      # pycodestyle warnings
+    "F",      # pyflakes
+    "I",      # isort
+    "B",      # flake8-bugbear
+    "C4",     # flake8-comprehensions
+    "UP",     # pyupgrade
+    "SIM",    # flake8-simplify
+    "PERF",   # perflint
+    "PIE",    # flake8-pie
+    "RET",    # flake8-return
+    "RUF",    # ruff-specific
+    "ERA",    # commented-out code
+    "PGH",    # pygrep-hooks
+    "TC",     # flake8-type-checking
+    "ANN",    # flake8-annotations (public API typed)
+    "D",      # pydocstyle
+]
+ignore = [
+    "E501",    # line length handled by formatter
+    "D203",    # conflict with D211 (one-blank-line-before-class)
+    "D213",    # conflict with D212 (multi-line-summary-first-line)
+    "ANN401",  # Any is intentional at TorchSim boundaries
+    "TC006",   # quoted type expressions not required with from __future__
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**/*.py" = [
+    "ANN",  # tests prioritize clarity over annotation density
+    "D",    # tests are not the public API surface
+]
+
+[tool.ruff.lint.pydocstyle]
+convention = "numpy"
+
+[tool.ruff.lint.isort]
+known-first-party = ["torchsim_batch"]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+line-ending = "auto"
+
+[tool.mypy]
+python_version = "3.12"
+files = ["src"]
+mypy_path = "src"
+strict = true
+warn_unreachable = true
+warn_redundant_casts = true
+warn_unused_ignores = true
+show_error_codes = true
+pretty = true
+
+[[tool.mypy.overrides]]
+module = ["torch", "torch.*", "torch_sim", "torch_sim.*"]
+ignore_missing_imports = true
+
+[tool.vulture]
+paths = ["src", "tests"]
+min_confidence = 80
+ignore_decorators = ["@pytest.fixture", "@pytest.mark.*"]
+ignore_names = ["pytestmark"]
